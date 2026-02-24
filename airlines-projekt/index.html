@@ -1,0 +1,90 @@
+<section id="projekte">
+  <h2>Online Check-in Airlines weltweit</h2>
+  <p>Airline suchen und direkt weiter zum Check-in.</p>
+
+  <input
+    type="text"
+    id="search"
+    placeholder="Airline eingeben..."
+    style="padding:10px; width:100%; max-width:400px; margin-bottom:20px; border-radius:10px; border:1px solid #ccc;"
+  >
+
+  <div id="airlines" class="grid"></div>
+</section>
+
+<script>
+const airlinesContainer = document.getElementById("airlines");
+const searchInput = document.getElementById("search");
+
+window.allAirlines = [];
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, s => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[s]));
+}
+
+function displayAirlines(list) {
+  airlinesContainer.innerHTML = "";
+
+  if (!list || list.length === 0) {
+    airlinesContainer.innerHTML = "<p>Keine Treffer.</p>";
+    return;
+  }
+
+  list.forEach(airline => {
+    if (!airline || !airline.name) return;
+
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const link = document.createElement("a");
+    link.href = `https://www.google.com/search?q=${encodeURIComponent(airline.name + " online check in")}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+
+    const img = document.createElement("img");
+    img.src = airline.logo || ("https://via.placeholder.com/150x60?text=" + encodeURIComponent(airline.name));
+    img.alt = airline.name;
+    img.style.maxWidth = "100%";
+    img.style.height = "60px";
+    img.style.objectFit = "contain";
+    img.loading = "lazy";
+
+    const label = document.createElement("div");
+    label.className = "meta";
+    label.innerHTML = escapeHtml(airline.name);
+
+    link.appendChild(img);
+    card.appendChild(link);
+    card.appendChild(label);
+    airlinesContainer.appendChild(card);
+  });
+}
+
+// ? WICHTIG: über Netlify Function laden (statt direkt externe API)
+airlinesContainer.innerHTML = "<p>Ich lade die Airlines …</p>";
+
+fetch("/.netlify/functions/airlines")
+  .then(res => {
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+  })
+  .then(data => {
+    window.allAirlines = Array.isArray(data) ? data : [];
+    displayAirlines(window.allAirlines);
+  })
+  .catch(err => {
+    console.error("Airlines API Fehler:", err);
+    airlinesContainer.innerHTML = "<p>Ich kann die Airline-Liste gerade nicht laden.</p>";
+  });
+
+// Suchfunktion (robust, auch wenn Daten noch nicht geladen sind)
+searchInput.addEventListener("input", function() {
+  const q = this.value.toLowerCase().trim();
+  const filtered = window.allAirlines.filter(a =>
+    a && a.name && a.name.toLowerCase().includes(q)
+  );
+  displayAirlines(filtered);
+});
+</script>
